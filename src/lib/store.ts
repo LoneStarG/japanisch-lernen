@@ -33,6 +33,8 @@ export interface AppState {
   // KI
   apiKey: string
   model: AiModel
+  googleTtsKey: string
+  googleVoice: string
   talkSeconds: Record<string, number> // Gesprächszeit pro Tag
   // Fortschritt
   xp: number
@@ -65,6 +67,8 @@ const initial: AppState = {
   seedSeen: [],
   apiKey: '',
   model: 'claude-opus-5-5',
+  googleTtsKey: '',
+  googleVoice: 'ja-JP-Neural2-B',
   talkSeconds: {},
   xp: 0,
   streak: 0,
@@ -264,23 +268,23 @@ export const currentStreak = (s: AppState = state) =>
 
 // ---------- Einstellungen & Sicherung ----------
 
-export function setSettings(p: Partial<Pick<AppState, 'apiKey' | 'model' | 'dailyGoal'>>) {
+export function setSettings(p: Partial<Pick<AppState, 'apiKey' | 'model' | 'dailyGoal' | 'googleTtsKey' | 'googleVoice'>>) {
   patch(p)
 }
 
 export function exportBackup(): string {
-  const { apiKey: _omit, ...rest } = state // eslint-disable-line @typescript-eslint/no-unused-vars
+  const { apiKey: _omit, googleTtsKey: _omit2, ...rest } = state // eslint-disable-line @typescript-eslint/no-unused-vars
   return JSON.stringify(rest, null, 1)
 }
 
 export function importBackup(json: string) {
   const data = JSON.parse(json)
   if (!Array.isArray(data.words)) throw new Error('Keine gültige Sicherung')
-  set({ ...initial, ...data, apiKey: state.apiKey, version: 2 })
+  set({ ...initial, ...data, apiKey: state.apiKey, googleTtsKey: state.googleTtsKey, version: 2 })
 }
 
 export function resetProgress() {
-  set({ ...initial, apiKey: state.apiKey })
+  set({ ...initial, apiKey: state.apiKey, googleTtsKey: state.googleTtsKey })
 }
 
 // ---------- Kana-Ecke ----------

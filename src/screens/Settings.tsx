@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Screen } from '../App'
-import { speak, voiceInfo } from '../lib/speech'
+import { googleError, speak, voiceInfo } from '../lib/speech'
 import { exportBackup, importBackup, resetProgress, setSettings, useStore, type AiModel } from '../lib/store'
 
 const MODELS: { id: AiModel; label: string }[] = [
@@ -12,6 +12,8 @@ const MODELS: { id: AiModel; label: string }[] = [
 export default function Settings({ go }: { go: (s: Screen) => void }) {
   const s = useStore()
   const [key, setKey] = useState(s.apiKey)
+  const [gKey, setGKey] = useState(s.googleTtsKey)
+  const [ttsMsg, setTtsMsg] = useState('')
   const [msg, setMsg] = useState('')
   const file = useRef<HTMLInputElement>(null)
 
@@ -52,19 +54,57 @@ export default function Settings({ go }: { go: (s: Screen) => void }) {
       </section>
 
       <section className="panel">
-        <b>Ton-Test</b>
+        <b>Stimme zum Vorlesen</b>
         <p className="small muted">
+          Mit einem Google-Schlüssel (Cloud Text-to-Speech) liest die App mit einer natürlichen Stimme vor – auch im
+          Stumm-Modus des iPhones. Jedes Wort wird nur einmal abgerufen und danach auf dem Gerät gespeichert. Ohne Schlüssel
+          nutzt die App die Stimme des Geräts.
+        </p>
+        <input type="password" value={gKey} onChange={(e) => setGKey(e.target.value)} placeholder="Google-API-Schlüssel (AIza…)" autoComplete="off" />
+        <label>
+          Stimme:{' '}
+          <select value={s.googleVoice} onChange={(e) => setSettings({ googleVoice: e.target.value })}>
+            <option value="ja-JP-Neural2-B">Frau (Neural2-B)</option>
+            <option value="ja-JP-Neural2-C">Mann (Neural2-C)</option>
+            <option value="ja-JP-Neural2-D">Mann (Neural2-D)</option>
+            <option value="ja-JP-Wavenet-A">Frau (Wavenet-A)</option>
+          </select>
+        </label>
+        <div className="row">
+          <button
+            className="primary"
+            onClick={() => {
+              setSettings({ googleTtsKey: gKey.trim() })
+              setTtsMsg('Gespeichert. Tippe auf „Test“.')
+            }}
+          >
+            Speichern
+          </button>
+          <button
+            onClick={async () => {
+              setTtsMsg('…')
+              await speak('こんにちは。日本語を勉強しています。')
+              const err = googleError()
+              setTtsMsg(
+                !s.googleTtsKey
+                  ? 'Ohne Google-Schlüssel: Gerätestimme (im Stumm-Modus still).'
+                  : err
+                    ? `Google-Fehler: ${err} – es wurde die Gerätestimme benutzt.`
+                    : 'Google-Stimme funktioniert ✓',
+              )
+            }}
+          >
+            🔊 Test
+          </button>
+        </div>
+        {ttsMsg && <p className="small">{ttsMsg}</p>}
+        <p className="small muted">
+          Gerätestimme:{' '}
           {(() => {
             const v = voiceInfo()
-            return v.name
-              ? `Japanische Stimme: ${v.name}`
-              : v.loaded
-                ? 'Auf diesem Gerät ist keine japanische Stimme installiert (iPhone: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Japanisch).'
-                : 'Stimmen werden noch geladen …'
+            return v.name ?? (v.loaded ? 'keine japanische Stimme installiert' : 'wird geladen …')
           })()}
         </p>
-        <p className="small muted">Die App versucht, auch im Stumm-Modus abzuspielen. Falls es auf deinem iPhone trotzdem still bleibt, liegt es an der iOS-Version.</p>
-        <button onClick={() => speak('こんにちは、すみません')}>🔊 Test: こんにちは</button>
       </section>
 
       <section className="panel">
