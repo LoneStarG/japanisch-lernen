@@ -1,23 +1,26 @@
 # Japanisch lernen
 
-Eigene Lern-App für Hiragana & Katakana (später Wortschatz und Kanji).
-Plan: siehe `PLAN.md`.
+Eigene Lern-App: Vokabeln, Kanji und kurze KI-Gespräche. Live: https://lonestarg.github.io/japanisch-lernen/
+
+## Bereiche
+- **Heute** – tägliche Wiederholung (Leitner-System: Falsches kommt morgen wieder, Richtiges nach 1–32 Tagen)
+- **Wörter** – eigener Wortschatz, einzeln oder als Liste einfügen, mit passenden Ergänzungen
+- **Kanji** – Rangliste der häufigsten Kanji (Durchschnitt aus 5 Quellen), Strichfolge und Nachzeichnen
+- **Tipps** – Grundwortschatz nach Themen und die nächsten wichtigen Kanji
+- **Reden** – 5-Minuten-Gespräch oder Satz-Training mit Claude (eigener API-Schlüssel)
+
+## Wörter von außen hinzufügen
+`public/meine-woerter.json` wird beim Start einmalig übernommen:
+```json
+[{ "jp": "駅", "kana": "えき", "de": "Bahnhof" }]
+```
+
+## Datenquellen
+- Kanji-Häufigkeit: scriptin/kanji-frequency (News, Aozora, Wikipedia 2023; Twitter 2015), KANJIDIC über davidluzgouveia/kanji-data (MIT)
+- Strichfolgen: KanjiVG (CC BY-SA 3.0), zur Laufzeit über jsDelivr
 
 ## Am PC starten
 ```
 npm install
 npm run dev
 ```
-Dann im Browser `http://localhost:5173` öffnen. Im selben WLAN geht es auch
-auf dem Handy über die angezeigte „Network“-Adresse.
-
-## Aufs Handy (GitHub Pages)
-Bei jedem Push auf `main` baut GitHub die App automatisch und veröffentlicht sie
-unter `https://<benutzername>.github.io/<repo-name>/`. Auf dem Handy den Link
-öffnen und „Zum Startbildschirm hinzufügen“ wählen.
-
-## Aufbau
-- `src/data/kana.ts` – alle Zeichen mit Lesung und Eselsbrücke
-- `src/lib/store.ts` – Fortschritt, XP, Tages-Serie, Wiederholung (Leitner-System)
-- `src/lib/speech.ts` – japanische Sprachausgabe
-- `src/screens/` – Startseite, Tabelle, Karteikarten und Spiele

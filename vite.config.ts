@@ -10,10 +10,22 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icon-192.png'],
+      workbox: {
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        globIgnores: ['meine-woerter.json'],
+        runtimeCaching: [
+          {
+            // Strichfolgen (KanjiVG) für offline zwischenspeichern
+            urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/gh\/KanjiVG\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'kanjivg', expiration: { maxEntries: 3000 } },
+          },
+        ],
+      },
       manifest: {
         name: 'Japanisch lernen',
         short_name: 'Japanisch',
-        description: 'Hiragana & Katakana spielerisch lernen',
+        description: 'Vokabeln, Kanji und Gespräche auf Japanisch',
         lang: 'de',
         start_url: './',
         scope: './',

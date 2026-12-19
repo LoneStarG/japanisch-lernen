@@ -1,57 +1,85 @@
 import { useSyncExternalStore } from 'react'
 import { KANA, type Kana, type Script } from '../data/kana'
+import { kanjiIn } from './japanese'
 
 export interface CardState {
-  box: number // 0..5 (Leitner-Box)
+  box: number // 0..6 (Leitner-Box)
   due: number // Zeitstempel (ms)
   right: number
   wrong: number
+  last?: number
 }
 
+export interface Word {
+  id: string
+  jp: string // Schreibweise (gern mit Kanji)
+  kana: string // Lesung in Kana
+  de: string
+  note?: string
+  topic?: string
+  added: number
+}
+
+export type AiModel = 'claude-opus-5-5' | 'claude-sonnet-5-5' | 'claude-haiku-5-5'
+
 export interface AppState {
-  version: 1
-  script: Script
-  unlockedRows: Record<Script, number> // Anzahl freigeschalteter Reihen
-  cards: Record<string, CardState>
+  version: 2
+  // Vokabeln
+  words: Word[]
+  learnKanji: string[] // Kanji, die du lernen möchtest
+  srs: Record<string, CardState> // w:<id>:m, w:<id>:w, k:<kanji>
+  seedSeen: string[] // schon übernommene Einträge aus meine-woerter.json
+  // KI
+  apiKey: string
+  model: AiModel
+  talkSeconds: Record<string, number> // Gesprächszeit pro Tag
+  // Fortschritt
   xp: number
   streak: number
-  lastDay: string // YYYY-MM-DD
+  lastDay: string
   todayXp: number
   dailyGoal: number
   highscores: Record<string, number>
+  // Kana-Ecke (alt)
+  script: Script
+  unlockedRows: Record<Script, number>
+  cards: Record<string, CardState>
 }
 
 const KEY = 'japanisch-lernen-v1'
 const DAY = 24 * 60 * 60 * 1000
-const INTERVALS = [0, 1, 2, 4, 8, 16] // Tage pro Box
+// Tage bis zur nächsten Abfrage je Box: richtig → weiter nach hinten
+const INTERVALS = [0, 1, 2, 4, 8, 16, 32]
 
-function today(): string {
-  const d = new Date()
+export function dayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-
-function yesterday(): string {
-  const d = new Date(Date.now() - DAY)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+const yesterday = () => dayKey(new Date(Date.now() - DAY))
 
 const initial: AppState = {
-  version: 1,
-  script: 'hiragana',
-  unlockedRows: { hiragana: 1, katakana: 1 },
-  cards: {},
+  version: 2,
+  words: [],
+  learnKanji: [],
+  srs: {},
+  seedSeen: [],
+  apiKey: '',
+  model: 'claude-opus-5-5',
+  talkSeconds: {},
   xp: 0,
   streak: 0,
   lastDay: '',
   todayXp: 0,
   dailyGoal: 50,
   highscores: {},
+  script: 'hiragana',
+  unlockedRows: { hiragana: 1, katakana: 1 },
+  cards: {},
 }
 
 function load(): AppState {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...initial, ...JSON.parse(raw) }
+    if (raw) return { ...initial, ...JSON.parse(raw), version: 2 }
   } catch {
     /* ignorieren */
   }
@@ -66,6 +94,9 @@ function set(next: AppState) {
   localStorage.setItem(KEY, JSON.stringify(state))
   listeners.forEach((l) => l())
 }
+function patch(p: Partial<AppState>) {
+  set({ ...state, ...p })
+}
 
 export function useStore(): AppState {
   return useSyncExternalStore(
@@ -76,77 +107,149 @@ export function useStore(): AppState {
     () => state,
   )
 }
+export const getState = () => state
 
-export function getState() {
-  return state
+// ---------- Wörter ----------
+
+const uid = () => Math.random().toString(36).slice(2, 10)
+
+export function findWord(jp: string, kana: string): Word | undefined {
+  return state.words.find((w) => w.jp === jp && w.kana === kana)
 }
 
-export function setScript(script: Script) {
-  set({ ...state, script })
+/** Fügt ein Wort hinzu (doppelte werden ignoriert). Kanji darin kommen auf die Kanji-Lernliste. */
+export function addWord(w: Omit<Word, 'id' | 'added'>): Word | null {
+  const jp = w.jp.trim()
+  const kana = (w.kana || w.jp).trim()
+  if (!jp || !w.de.trim() || findWord(jp, kana)) return null
+  const word: Word = { ...w, jp, kana, de: w.de.trim(), id: uid(), added: Date.now() }
+  const newKanji = kanjiIn(jp).filter((k) => !state.learnKanji.includes(k))
+  patch({ words: [word, ...state.words], learnKanji: [...state.learnKanji, ...newKanji] })
+  return word
 }
 
-export function unlockNextRow(script: Script) {
-  const max = Math.max(...KANA[script].map((k) => k.row)) + 1
-  set({
-    ...state,
-    unlockedRows: { ...state.unlockedRows, [script]: Math.min(max, state.unlockedRows[script] + 1) },
+export function updateWord(id: string, p: Partial<Word>) {
+  patch({ words: state.words.map((w) => (w.id === id ? { ...w, ...p } : w)) })
+}
+
+export function deleteWord(id: string) {
+  const srs = { ...state.srs }
+  delete srs[`w:${id}:m`]
+  delete srs[`w:${id}:w`]
+  patch({ words: state.words.filter((w) => w.id !== id), srs })
+}
+
+/** Liste einfügen: pro Zeile „Schreibung ; Lesung ; Deutsch“ oder „Schreibung ; Deutsch“ */
+export function parseWordList(text: string): Omit<Word, 'id' | 'added'>[] {
+  return text
+    .split(/\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => l.split(/\s*[;|\t]\s*|\s+[-–=]\s+/).map((x) => x.trim()))
+    .filter((p) => p.length >= 2)
+    .map((p) => (p.length >= 3 ? { jp: p[0], kana: p[1], de: p.slice(2).join(', ') } : { jp: p[0], kana: p[0], de: p[1] }))
+}
+
+/** Wörter aus public/meine-woerter.json übernehmen (einmalig je Eintrag) */
+export async function importSeed() {
+  try {
+    const res = await fetch('./meine-woerter.json', { cache: 'no-cache' })
+    if (!res.ok) return
+    const list: { jp: string; kana?: string; de: string; note?: string }[] = await res.json()
+    const seen = new Set(state.seedSeen)
+    let added = 0
+    for (const w of list) {
+      const key = `${w.jp}|${w.kana ?? w.jp}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (addWord({ jp: w.jp, kana: w.kana ?? w.jp, de: w.de, note: w.note })) added++
+    }
+    patch({ seedSeen: [...seen] })
+    return added
+  } catch {
+    return 0
+  }
+}
+
+// ---------- Kanji ----------
+
+export function toggleLearnKanji(k: string) {
+  patch({
+    learnKanji: state.learnKanji.includes(k) ? state.learnKanji.filter((x) => x !== k) : [...state.learnKanji, k],
   })
 }
 
-export function setDailyGoal(dailyGoal: number) {
-  set({ ...state, dailyGoal })
+// ---------- Wiederholung ----------
+
+export function srsAnswer(key: string, correct: boolean) {
+  const c = state.srs[key] ?? { box: 0, due: 0, right: 0, wrong: 0 }
+  const box = correct ? Math.min(INTERVALS.length - 1, c.box + 1) : 0
+  patch({
+    srs: {
+      ...state.srs,
+      [key]: {
+        box,
+        due: Date.now() + INTERVALS[box] * DAY - 60 * 60 * 1000, // eine Stunde Puffer
+        right: c.right + (correct ? 1 : 0),
+        wrong: c.wrong + (correct ? 0 : 1),
+        last: Date.now(),
+      },
+    },
+  })
 }
 
-/** Punkte gutschreiben und Tages-Serie pflegen */
+export type ReviewKind = 'meaning' | 'write' | 'kanji'
+export interface ReviewItem {
+  key: string
+  kind: ReviewKind
+  word?: Word
+  kanji?: string
+}
+
+export function allItems(s: AppState = state): ReviewItem[] {
+  const items: ReviewItem[] = []
+  for (const w of s.words) {
+    items.push({ key: `w:${w.id}:m`, kind: 'meaning', word: w })
+    // Schreiben erst, wenn die Bedeutung einmal richtig war
+    if ((s.srs[`w:${w.id}:m`]?.right ?? 0) > 0) items.push({ key: `w:${w.id}:w`, kind: 'write', word: w })
+  }
+  for (const k of s.learnKanji) items.push({ key: `k:${k}`, kind: 'kanji', kanji: k })
+  return items
+}
+
+export function dueItems(s: AppState = state): ReviewItem[] {
+  const now = Date.now()
+  return allItems(s).filter((i) => (s.srs[i.key]?.due ?? 0) <= now)
+}
+
+/** Fällige zuerst: Falsche (Box 0) vorne, dann nach Fälligkeit */
+export function sortDue(items: ReviewItem[], s: AppState = state): ReviewItem[] {
+  return [...items].sort((a, b) => {
+    const ca = s.srs[a.key], cb = s.srs[b.key]
+    const wa = ca ? ca.box : 0.5, wb = cb ? cb.box : 0.5
+    return wa - wb || (ca?.due ?? 0) - (cb?.due ?? 0)
+  })
+}
+
+export function wordStrength(w: Word, s: AppState = state): number {
+  return Math.max(s.srs[`w:${w.id}:m`]?.box ?? 0, 0)
+}
+
+// ---------- Punkte ----------
+
 export function addXp(amount: number) {
-  const t = today()
+  const t = dayKey()
   let { streak, todayXp } = state
   if (state.lastDay !== t) {
     streak = state.lastDay === yesterday() ? streak + 1 : 1
     todayXp = 0
   }
-  set({ ...state, xp: state.xp + amount, todayXp: todayXp + amount, streak, lastDay: t })
+  patch({ xp: state.xp + amount, todayXp: todayXp + amount, streak, lastDay: t })
 }
 
-/** Ergebnis einer Abfrage für die Wiederholung speichern */
-export function recordAnswer(k: Kana, correct: boolean) {
-  const c = state.cards[k.id] ?? { box: 0, due: 0, right: 0, wrong: 0 }
-  const box = correct ? Math.min(5, c.box + 1) : 0
-  const next: CardState = {
-    box,
-    due: Date.now() + INTERVALS[box] * DAY,
-    right: c.right + (correct ? 1 : 0),
-    wrong: c.wrong + (correct ? 0 : 1),
-  }
-  set({ ...state, cards: { ...state.cards, [k.id]: next } })
-}
-
-export function saveHighscore(game: string, score: number): boolean {
-  if (score <= (state.highscores[game] ?? 0)) return false
-  set({ ...state, highscores: { ...state.highscores, [game]: score } })
-  return true
-}
-
-export function resetProgress() {
-  set(initial)
-}
-
-// ---------- Ableitungen ----------
-
-export function unlockedKana(s: AppState = state, script: Script = s.script): Kana[] {
-  return KANA[script].filter((k) => k.row < s.unlockedRows[script])
-}
-
-export function dueKana(s: AppState = state): Kana[] {
-  const now = Date.now()
-  return unlockedKana(s).filter((k) => (s.cards[k.id]?.due ?? 0) <= now)
-}
-
-/** Anteil der freigeschalteten Zeichen, die schon „sitzen“ (Box ≥ 2) */
-export function mastery(s: AppState = state, script: Script = s.script): number {
-  const list = unlockedKana(s, script)
-  if (!list.length) return 0
-  return list.filter((k) => (s.cards[k.id]?.box ?? 0) >= 2).length / list.length
+export function addTalkSeconds(sec: number) {
+  const t = dayKey()
+  patch({ talkSeconds: { ...state.talkSeconds, [t]: (state.talkSeconds[t] ?? 0) + sec } })
 }
 
 export function level(xp: number) {
@@ -155,13 +258,66 @@ export function level(xp: number) {
   const next = 40 * lvl ** 2
   return { lvl, progress: (xp - cur) / (next - cur), toNext: next - xp }
 }
+export const todayXp = (s: AppState = state) => (s.lastDay === dayKey() ? s.todayXp : 0)
+export const currentStreak = (s: AppState = state) =>
+  s.lastDay === dayKey() || s.lastDay === yesterday() ? s.streak : 0
 
-export function todayXp(s: AppState = state) {
-  return s.lastDay === today() ? s.todayXp : 0
+// ---------- Einstellungen & Sicherung ----------
+
+export function setSettings(p: Partial<Pick<AppState, 'apiKey' | 'model' | 'dailyGoal'>>) {
+  patch(p)
 }
 
-export function currentStreak(s: AppState = state) {
-  return s.lastDay === today() || s.lastDay === yesterday() ? s.streak : 0
+export function exportBackup(): string {
+  const { apiKey: _omit, ...rest } = state // eslint-disable-line @typescript-eslint/no-unused-vars
+  return JSON.stringify(rest, null, 1)
+}
+
+export function importBackup(json: string) {
+  const data = JSON.parse(json)
+  if (!Array.isArray(data.words)) throw new Error('Keine gültige Sicherung')
+  set({ ...initial, ...data, apiKey: state.apiKey, version: 2 })
+}
+
+export function resetProgress() {
+  set({ ...initial, apiKey: state.apiKey })
+}
+
+// ---------- Kana-Ecke ----------
+
+export function setScript(script: Script) {
+  patch({ script })
+}
+export function unlockNextRow(script: Script) {
+  const max = Math.max(...KANA[script].map((k) => k.row)) + 1
+  patch({ unlockedRows: { ...state.unlockedRows, [script]: Math.min(max, state.unlockedRows[script] + 1) } })
+}
+export function recordAnswer(k: Kana, correct: boolean) {
+  const c = state.cards[k.id] ?? { box: 0, due: 0, right: 0, wrong: 0 }
+  const box = correct ? Math.min(5, c.box + 1) : 0
+  patch({
+    cards: {
+      ...state.cards,
+      [k.id]: { box, due: Date.now() + INTERVALS[box] * DAY, right: c.right + (correct ? 1 : 0), wrong: c.wrong + (correct ? 0 : 1) },
+    },
+  })
+}
+export function saveHighscore(game: string, score: number): boolean {
+  if (score <= (state.highscores[game] ?? 0)) return false
+  patch({ highscores: { ...state.highscores, [game]: score } })
+  return true
+}
+export function unlockedKana(s: AppState = state, script: Script = s.script): Kana[] {
+  return KANA[script].filter((k) => k.row < s.unlockedRows[script])
+}
+export function dueKana(s: AppState = state): Kana[] {
+  const now = Date.now()
+  return unlockedKana(s).filter((k) => (s.cards[k.id]?.due ?? 0) <= now)
+}
+export function mastery(s: AppState = state, script: Script = s.script): number {
+  const list = unlockedKana(s, script)
+  if (!list.length) return 0
+  return list.filter((k) => (s.cards[k.id]?.box ?? 0) >= 2).length / list.length
 }
 
 // ---------- Hilfen ----------
@@ -174,12 +330,8 @@ export function shuffle<T>(arr: T[]): T[] {
   }
   return a
 }
+export const sample = <T,>(arr: T[], n: number): T[] => shuffle(arr).slice(0, n)
 
-export function sample<T>(arr: T[], n: number): T[] {
-  return shuffle(arr).slice(0, n)
-}
-
-/** Antwortmöglichkeiten: richtige + ähnliche/zufällige falsche */
 export function choicesFor(k: Kana, pool: Kana[], n = 4): Kana[] {
   const others = pool.filter((x) => x.id !== k.id)
   const all = others.length >= n - 1 ? others : KANA[k.script].filter((x) => x.id !== k.id)

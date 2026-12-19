@@ -1,18 +1,16 @@
-import type { Screen } from '../App'
+export type KanaScreen = 'table' | 'cards' | 'rain' | 'listen' | 'memory'
 import {
   currentStreak,
   dueKana,
   level,
   mastery,
-  resetProgress,
-  setDailyGoal,
   todayXp,
   unlockedKana,
   useStore,
 } from '../lib/store'
 import ScriptToggle from './ScriptToggle'
 
-export default function Home({ go }: { go: (s: Screen) => void }) {
+export default function KanaHome({ go }: { go: (s: KanaScreen) => void }) {
   const s = useStore()
   const lv = level(s.xp)
   const tx = todayXp(s)
@@ -78,25 +76,6 @@ export default function Home({ go }: { go: (s: Screen) => void }) {
         </button>
       </section>
 
-      <details className="settings">
-        <summary>Einstellungen</summary>
-        <label>
-          Tagesziel (XP):{' '}
-          <select value={s.dailyGoal} onChange={(e) => setDailyGoal(Number(e.target.value))}>
-            {[20, 50, 100, 200].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="danger"
-          onClick={() => {
-            if (confirm('Wirklich den gesamten Fortschritt löschen?')) resetProgress()
-          }}
-        >
-          Fortschritt zurücksetzen
-        </button>
-      </details>
     </div>
   )
 }
