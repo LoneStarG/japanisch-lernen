@@ -63,7 +63,7 @@ export default function Settings({ go }: { go: (s: Screen) => void }) {
                 : 'Stimmen werden noch geladen …'
           })()}
         </p>
-        <p className="small muted">Auf dem iPhone muss der Stummschalter aus sein, sonst bleibt es still.</p>
+        <p className="small muted">Die App versucht, auch im Stumm-Modus abzuspielen. Falls es auf deinem iPhone trotzdem still bleibt, liegt es an der iOS-Version.</p>
         <button onClick={() => speak('こんにちは、すみません')}>🔊 Test: こんにちは</button>
       </section>
 
