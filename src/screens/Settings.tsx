@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Screen } from '../App'
+import { speak, voiceInfo } from '../lib/speech'
 import { exportBackup, importBackup, resetProgress, setSettings, useStore, type AiModel } from '../lib/store'
 
 const MODELS: { id: AiModel; label: string }[] = [
@@ -48,6 +49,22 @@ export default function Settings({ go }: { go: (s: Screen) => void }) {
             ))}
           </select>
         </label>
+      </section>
+
+      <section className="panel">
+        <b>Ton-Test</b>
+        <p className="small muted">
+          {(() => {
+            const v = voiceInfo()
+            return v.name
+              ? `Japanische Stimme: ${v.name}`
+              : v.loaded
+                ? 'Auf diesem Gerät ist keine japanische Stimme installiert (iPhone: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Japanisch).'
+                : 'Stimmen werden noch geladen …'
+          })()}
+        </p>
+        <p className="small muted">Auf dem iPhone muss der Stummschalter aus sein, sonst bleibt es still.</p>
+        <button onClick={() => speak('こんにちは、すみません')}>🔊 Test: こんにちは</button>
       </section>
 
       <section className="panel">
