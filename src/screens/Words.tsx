@@ -142,11 +142,12 @@ function Candidates({ list, onPick }: { list: Entry[]; onPick: (e: Entry) => voi
   )
 }
 
-type Field = 'romaji' | 'kana' | 'kanji' | 'de'
+type Field = 'romaji' | 'kana' | 'kanji' | 'de' | 'usual'
 
 function AddForm({ onAdded }: { onAdded: (w: Word) => void }) {
-  const [f, setF] = useState<Record<Field, string>>({ romaji: '', kana: '', kanji: '', de: '' })
-  const [usual, setUsual] = useState<'kana' | 'kanji'>('kanji')
+  const empty = { romaji: '', kana: '', kanji: '', de: '', usual: '' }
+  const [f, setF] = useState<Record<Field, string>>(empty)
+  const [usualTouched, setUsualTouched] = useState(false)
   const [cands, setCands] = useState<Entry[]>([])
   const [msg, setMsg] = useState('')
   const timer = useRef<number>(0)
@@ -164,14 +165,16 @@ function AddForm({ onAdded }: { onAdded: (w: Word) => void }) {
       next.kana = k
       next.romaji = kanaToRomaji(k)
     }
+    if (field === 'usual') setUsualTouched(true)
+    else if (!usualTouched) next.usual = next.kanji || next.kana
     setF(next)
     setMsg('')
-    search(v)
+    if (field !== 'usual') search(v)
   }
 
   const pick = (e: Entry) => {
-    setF({ romaji: kanaToRomaji(e.kana[0]), kana: e.kana[0], kanji: e.kanji[0] ?? '', de: meaningOf(e) })
-    setUsual(e.uk || !e.kanji.length ? 'kana' : 'kanji')
+    setF({ romaji: kanaToRomaji(e.kana[0]), kana: e.kana[0], kanji: e.kanji[0] ?? '', de: meaningOf(e), usual: writing(e) })
+    setUsualTouched(false)
     setCands([])
   }
 
@@ -199,10 +202,11 @@ function AddForm({ onAdded }: { onAdded: (w: Word) => void }) {
         if (!kana) return setMsg('Bitte mindestens Romaji oder Kana angeben.')
         if (!f.de.trim()) return setMsg('Bitte eine deutsche Bedeutung angeben (oder oben einen Treffer antippen).')
         const kanji = f.kanji.trim()
-        const jp = kanji && usual === 'kanji' ? kanji : kana
+        const jp = f.usual.trim() || kanji || kana
         const w = addWord({ jp, kana, kanji: kanji || undefined, de: f.de })
         if (!w) return setMsg('Das Wort ist schon in deiner Liste.')
-        setF({ romaji: '', kana: '', kanji: '', de: '' })
+        setF(empty)
+        setUsualTouched(false)
         setCands([])
         onAdded(w)
       }}
@@ -215,17 +219,8 @@ function AddForm({ onAdded }: { onAdded: (w: Word) => void }) {
         {input('de', 'Deutsch', 'z. B. Bahnhof')}
       </div>
       <Candidates list={cands} onPick={pick} />
-      {f.kanji && f.kana && (
-        <div className="row small usual">
-          <span>Im Alltag geschrieben als:</span>
-          <button type="button" className={usual === 'kanji' ? 'on' : ''} onClick={() => setUsual('kanji')}>
-            {f.kanji}
-          </button>
-          <button type="button" className={usual === 'kana' ? 'on' : ''} onClick={() => setUsual('kana')}>
-            {f.kana}
-          </button>
-        </div>
-      )}
+      <div className="full">{input('usual', 'Im Alltag geschrieben', 'z. B. すみません oder 駅')}</div>
+      <p className="small muted">„Im Alltag geschrieben“ ist die Form, die Japaner normalerweise benutzen – manche Wörter haben Kanji, werden aber meist in Kana geschrieben (z. B. すみません statt 済みません). So zeigt die App das Wort beim Lernen an.</p>
       {msg && <p className="error">{msg}</p>}
       <button className="primary">Hinzufügen</button>
     </form>
