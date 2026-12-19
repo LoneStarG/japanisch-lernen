@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CORE } from '../data/core'
 import { KANJI, KANJI_BY_CHAR, meaning } from '../data/kanji'
 import { romajiToHiragana, sameJa } from '../lib/japanese'
+import { kanaToRomaji } from '../lib/dict'
 import { canSpeak, speak } from '../lib/speech'
 import {
   addXp,
@@ -237,7 +238,7 @@ export default function Review({ onDone }: { onDone: () => void }) {
           )}
           {w && (
             <p className="small">
-              <b>{w.jp}</b> {w.kana !== w.jp && `(${w.kana})`} = {w.de}
+              <b>{w.jp}</b> {w.kana !== w.jp && `(${w.kana})`} <span className="muted">{kanaToRomaji(w.kana)}</span> = {w.de}
               {w.note && <span className="muted"> · {w.note}</span>}
             </p>
           )}

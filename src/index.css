@@ -227,3 +227,12 @@ code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
 .mic.on { background: var(--accent); color: #fff; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: 0.6; } }
 .settings-page .danger { width: 100%; margin-top: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.grid2 input { width: 100%; min-width: 0; }
+.cands { display: flex; flex-direction: column; gap: 6px; }
+.cand { display: flex; align-items: center; gap: 12px; text-align: left; padding: 8px 10px; }
+.cand .jp { min-width: 70px; }
+.cand-de { flex: 1; font-size: 0.9rem; }
+.usual { align-items: center; }
+.usual button { flex: none; white-space: nowrap; padding: 4px 12px; }
+.usual .on { background: var(--ink); color: var(--bg); }

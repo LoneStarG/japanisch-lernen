@@ -14,6 +14,7 @@ export interface Word {
   id: string
   jp: string // Schreibweise (gern mit Kanji)
   kana: string // Lesung in Kana
+  kanji?: string // Schreibweise mit Kanji (falls es eine gibt)
   de: string
   note?: string
   topic?: string
@@ -146,8 +147,7 @@ export function parseWordList(text: string): Omit<Word, 'id' | 'added'>[] {
     .map((l) => l.trim())
     .filter(Boolean)
     .map((l) => l.split(/\s*[;|\t]\s*|\s+[-–=]\s+/).map((x) => x.trim()))
-    .filter((p) => p.length >= 2)
-    .map((p) => (p.length >= 3 ? { jp: p[0], kana: p[1], de: p.slice(2).join(', ') } : { jp: p[0], kana: p[0], de: p[1] }))
+    .map((p) => (p.length >= 3 ? { jp: p[0], kana: p[1], de: p.slice(2).join(', ') } : { jp: p[0], kana: p[0], de: p[1] ?? '' }))
 }
 
 /** Wörter aus public/meine-woerter.json übernehmen (einmalig je Eintrag) */

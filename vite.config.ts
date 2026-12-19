@@ -12,8 +12,14 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icon-192.png'],
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        globIgnores: ['meine-woerter.json'],
+        globIgnores: ['meine-woerter.json', 'woerterbuch.json'],
         runtimeCaching: [
+          {
+            // Wörterbuch nach dem ersten Laden offline verfügbar
+            urlPattern: /woerterbuch\.json$/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'woerterbuch' },
+          },
           {
             // Strichfolgen (KanjiVG) für offline zwischenspeichern
             urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/gh\/KanjiVG\//,

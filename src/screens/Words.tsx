@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { kanaToRomaji, lookup, meaningOf, writing, type Entry } from '../lib/dict'
 import { CORE } from '../data/core'
 import { KANJI_BY_CHAR, meaning } from '../data/kanji'
 import { errorText, suggestFor, type Suggestions } from '../lib/ai'
-import { hasKanji, isJapanese, kanjiIn, normalizeJa, romajiToHiragana } from '../lib/japanese'
+import { isJapanese, kanjiIn, normalizeJa, romajiToHiragana } from '../lib/japanese'
 import { addWord, deleteWord, findWord, parseWordList, useStore, type Word } from '../lib/store'
 import { Dots, Jp, SpeakBtn } from './common'
 
@@ -118,46 +119,113 @@ function SuggestPanel({ word, onClose }: { word: Word; onClose: () => void }) {
   )
 }
 
+function Candidates({ list, onPick }: { list: Entry[]; onPick: (e: Entry) => void }) {
+  if (!list.length) return null
+  return (
+    <div className="cands">
+      <small className="muted">Treffer im Wörterbuch – antippen zum Übernehmen:</small>
+      {list.map((e, i) => (
+        <button type="button" key={i} className="cand" onClick={() => onPick(e)}>
+          <span className="jp">
+            <span>{writing(e)}</span>
+            {writing(e) !== e.kana[0] && <small className="reading">{e.kana[0]}</small>}
+          </span>
+          <span className="cand-de">
+            <small className="muted">{kanaToRomaji(e.kana[0])}</small>
+            <br />
+            {meaningOf(e)}
+            {!e.de && <small className="muted"> (engl.)</small>}
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+type Field = 'romaji' | 'kana' | 'kanji' | 'de'
+
 function AddForm({ onAdded }: { onAdded: (w: Word) => void }) {
-  const [jp, setJp] = useState('')
-  const [kana, setKana] = useState('')
-  const [de, setDe] = useState('')
+  const [f, setF] = useState<Record<Field, string>>({ romaji: '', kana: '', kanji: '', de: '' })
+  const [usual, setUsual] = useState<'kana' | 'kanji'>('kanji')
+  const [cands, setCands] = useState<Entry[]>([])
   const [msg, setMsg] = useState('')
-  // Romaji werden automatisch in Hiragana umgewandelt
-  const jpVal = isJapanese(jp) || !jp ? jp : romajiToHiragana(jp)
-  const kanaVal = kana ? (isJapanese(kana) ? kana : romajiToHiragana(kana)) : hasKanji(jpVal) ? '' : jpVal
+  const timer = useRef<number>(0)
+
+  const search = (q: string) => {
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(async () => setCands(q.trim().length >= 2 || isJapanese(q) ? await lookup(q) : []), 250)
+  }
+
+  const change = (field: Field, v: string) => {
+    const next = { ...f, [field]: v }
+    if (field === 'romaji') next.kana = v ? romajiToHiragana(v.toLowerCase()).replace(/[a-z' ]/g, '') : ''
+    if (field === 'kana') {
+      const k = isJapanese(v) ? v : romajiToHiragana(v)
+      next.kana = k
+      next.romaji = kanaToRomaji(k)
+    }
+    setF(next)
+    setMsg('')
+    search(v)
+  }
+
+  const pick = (e: Entry) => {
+    setF({ romaji: kanaToRomaji(e.kana[0]), kana: e.kana[0], kanji: e.kanji[0] ?? '', de: meaningOf(e) })
+    setUsual(e.uk || !e.kanji.length ? 'kana' : 'kanji')
+    setCands([])
+  }
+
+  const input = (field: Field, label: string, ph: string) => (
+    <label>
+      {label}
+      <input
+        value={f[field]}
+        onChange={(e) => change(field, e.target.value)}
+        placeholder={ph}
+        autoCapitalize="off"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+      />
+    </label>
+  )
 
   return (
     <form
-      className="panel"
+      className="panel addform"
       onSubmit={(e) => {
         e.preventDefault()
-        if (hasKanji(jpVal) && !kanaVal) return setMsg('Bitte die Lesung in Kana oder Romaji angeben.')
-        const w = addWord({ jp: jpVal, kana: kanaVal, de })
-        if (!w) return setMsg('Das Wort ist schon in deiner Liste (oder ein Feld ist leer).')
-        setJp('')
-        setKana('')
-        setDe('')
-        setMsg('')
+        const kana = f.kana.trim()
+        if (!kana) return setMsg('Bitte mindestens Romaji oder Kana angeben.')
+        if (!f.de.trim()) return setMsg('Bitte eine deutsche Bedeutung angeben (oder oben einen Treffer antippen).')
+        const kanji = f.kanji.trim()
+        const jp = kanji && usual === 'kanji' ? kanji : kana
+        const w = addWord({ jp, kana, kanji: kanji || undefined, de: f.de })
+        if (!w) return setMsg('Das Wort ist schon in deiner Liste.')
+        setF({ romaji: '', kana: '', kanji: '', de: '' })
+        setCands([])
         onAdded(w)
       }}
     >
-      <label>
-        Japanisch <small className="muted">(Kanji, Kana oder Romaji)</small>
-        <input value={jp} onChange={(e) => setJp(e.target.value)} placeholder="z. B. sumimasen, すみません, 駅" autoCapitalize="off" autoCorrect="off" />
-        {jp && jpVal !== jp && <span className="preview">→ {jpVal}</span>}
-      </label>
-      {hasKanji(jpVal) && (
-        <label>
-          Lesung <small className="muted">(Kana oder Romaji)</small>
-          <input value={kana} onChange={(e) => setKana(e.target.value)} placeholder="z. B. eki" autoCapitalize="off" autoCorrect="off" />
-          {kana && kanaVal !== kana && <span className="preview">→ {kanaVal}</span>}
-        </label>
+      <p className="small muted">Tippe in irgendein Feld – den Rest fülle ich aus dem Wörterbuch aus.</p>
+      <div className="grid2">
+        {input('romaji', 'Romaji', 'z. B. sumimasen')}
+        {input('kana', 'Hiragana / Katakana', 'z. B. すみません')}
+        {input('kanji', 'Kanji', 'z. B. 駅')}
+        {input('de', 'Deutsch', 'z. B. Bahnhof')}
+      </div>
+      <Candidates list={cands} onPick={pick} />
+      {f.kanji && f.kana && (
+        <div className="row small usual">
+          <span>Im Alltag geschrieben als:</span>
+          <button type="button" className={usual === 'kanji' ? 'on' : ''} onClick={() => setUsual('kanji')}>
+            {f.kanji}
+          </button>
+          <button type="button" className={usual === 'kana' ? 'on' : ''} onClick={() => setUsual('kana')}>
+            {f.kana}
+          </button>
+        </div>
       )}
-      <label>
-        Deutsch
-        <input value={de} onChange={(e) => setDe(e.target.value)} placeholder="z. B. Entschuldigung" />
-      </label>
       {msg && <p className="error">{msg}</p>}
       <button className="primary">Hinzufügen</button>
     </form>
@@ -167,37 +235,46 @@ function AddForm({ onAdded }: { onAdded: (w: Word) => void }) {
 function PasteForm({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('')
   const [result, setResult] = useState('')
+  const [busy, setBusy] = useState(false)
   const parsed = parseWordList(text)
   return (
     <div className="panel">
       <p className="small">
-        Eine Zeile pro Wort: <code>Japanisch ; Lesung ; Deutsch</code> oder <code>Japanisch ; Deutsch</code>. Romaji werden
-        automatisch zu Hiragana.
+        Eine Zeile pro Wort. Es reicht ein einzelnes Wort in Romaji, Kana, Kanji oder auf Deutsch, den Rest ergänze ich aus dem
+        Wörterbuch. Du kannst auch alles selbst angeben: <code>駅 ; えき ; Bahnhof</code>
       </p>
-      <textarea
-        rows={7}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={'すみません ; Entschuldigung\n駅 ; えき ; Bahnhof\ntoire ; Toilette'}
-      />
-      <p className="muted small">{parsed.length} Wörter erkannt</p>
+      <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder={'sumimasen\nトイレ\n駅 ; えき ; Bahnhof\nKatze'} />
+      <p className="muted small">{parsed.length} Zeilen erkannt</p>
       {result && <p>{result}</p>}
       <div className="row">
         <button onClick={onClose}>Schließen</button>
         <button
           className="primary"
-          onClick={() => {
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
             let n = 0
+            const missing: string[] = []
             for (const p of parsed) {
-              const jp = isJapanese(p.jp) ? p.jp : romajiToHiragana(p.jp)
-              const kana = isJapanese(p.kana) ? p.kana : romajiToHiragana(p.kana)
-              if (addWord({ jp, kana, de: p.de })) n++
+              if (p.de) {
+                const jp = isJapanese(p.jp) ? p.jp : romajiToHiragana(p.jp)
+                const kana = isJapanese(p.kana) ? p.kana : romajiToHiragana(p.kana)
+                if (addWord({ jp, kana, de: p.de })) n++
+                continue
+              }
+              const [e] = await lookup(p.jp, 1)
+              if (!e) {
+                missing.push(p.jp)
+                continue
+              }
+              if (addWord({ jp: writing(e), kana: e.kana[0], kanji: e.kanji[0], de: meaningOf(e) })) n++
             }
-            setResult(`${n} Wörter hinzugefügt, ${parsed.length - n} waren schon da.`)
-            setText('')
+            setResult(`${n} Wörter hinzugefügt.${missing.length ? ` Nicht gefunden: ${missing.join(', ')}` : ''}`)
+            setText(missing.join('\n'))
+            setBusy(false)
           }}
         >
-          Übernehmen
+          {busy ? 'Suche…' : 'Übernehmen'}
         </button>
       </div>
     </div>
@@ -251,7 +328,11 @@ export default function Words() {
         {list.map((w) => (
           <div key={w.id} className="wordrow" onClick={() => setSuggest(w)}>
             <Jp w={w} />
-            <span className="de">{w.de}</span>
+            <span className="de">
+              {w.de}
+              <br />
+              <small className="muted">{kanaToRomaji(w.kana)}</small>
+            </span>
             <Dots n={s.srs[`w:${w.id}:m`]?.box ?? 0} />
             <SpeakBtn text={w.kana} small />
             <button
