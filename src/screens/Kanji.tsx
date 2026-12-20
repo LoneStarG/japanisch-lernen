@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { KANJI, KANJI_BY_CHAR, SOURCES, meaning, type KanjiInfo } from '../data/kanji'
 import { addWord, findWord, toggleLearnKanji, useStore } from '../lib/store'
-import { SpeakBtn } from './common'
+import { Banner, SpeakBtn } from './common'
+import { BILD } from '../bilder'
 import StrokeOrder, { DrawPad } from './StrokeOrder'
 
 export function KanjiDetail({ k, onClose }: { k: KanjiInfo; onClose: () => void }) {
@@ -80,6 +81,9 @@ export default function KanjiScreen() {
 
   return (
     <div>
+      <Banner img={BILD.kanji} title="Kanji Schritt für Schritt">
+        <b>{s.learnKanji.length}</b> auf deiner Liste · <b>{s.learnKanji.filter((k) => (s.srs[`k:${k}`]?.box ?? 0) >= 3).length}</b> sitzen schon
+      </Banner>
       <div className="toggle">
         <button className={filter === 'top' ? 'on' : ''} onClick={() => setFilter('top')}>
           Rangliste

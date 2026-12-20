@@ -13,6 +13,7 @@ import Rain from './kana/Rain'
 import Listen from './kana/Listen'
 import Memory from './kana/Memory'
 import { importSeed } from './lib/store'
+import { BILD } from './bilder'
 
 export type Tab = 'today' | 'words' | 'kanji' | 'tips' | 'talk'
 export type Screen = Tab | 'review' | 'settings' | 'kana' | KanaScreen
@@ -59,6 +60,7 @@ export default function App() {
             ←
           </button>
         )}
+        {screen === 'today' && <img className="logo" src={BILD.logo} alt="" />}
         <h1>{TITLES[screen]}</h1>
         {isTab && (
           <button className="back gear" onClick={() => setScreen('settings')} aria-label="Einstellungen">

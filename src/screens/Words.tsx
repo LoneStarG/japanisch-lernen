@@ -1,20 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { kanaToRomaji, lookup, meaningOf, writing, type Entry } from '../lib/dict'
-import { CORE } from '../data/core'
+import { IDEAS } from '../data/vorschlaege'
 import { KANJI_BY_CHAR, meaning } from '../data/kanji'
 import { errorText, suggestFor, type Suggestions } from '../lib/ai'
 import { isJapanese, kanjiIn, normalizeJa, romajiToHiragana } from '../lib/japanese'
 import { addWord, deleteWord, findWord, parseWordList, useStore, type Word } from '../lib/store'
-import { Dots, Jp, SpeakBtn } from './common'
+import { Banner, Dots, Jp, Picture, SpeakBtn } from './common'
+import { BILD } from '../bilder'
 
 /** Passende Ergänzungen aus dem eingebauten Grundwortschatz */
 function localSuggestions(w: Word, words: Word[]) {
   const have = new Set(words.map((x) => normalizeJa(x.kana)))
-  const core = CORE.words.find((c) => c.jp === w.jp || normalizeJa(c.kana) === normalizeJa(w.kana))
-  const sameTopic = core ? CORE.words.filter((c) => c.t === core.t && !have.has(normalizeJa(c.kana))) : []
-  const sentences = CORE.sentences.filter((s) => s.jp.includes(w.jp) || normalizeJa(s.kana).includes(normalizeJa(w.kana)))
+  const core = IDEAS.find((c) => !c.satz && (c.jp === w.jp || normalizeJa(c.kana) === normalizeJa(w.kana))) ?? (w.topic ? { t: w.topic } : undefined)
+  // gleiches Thema, wichtigste zuerst, schon bekannte nicht
+  const sameTopic = core
+    ? IDEAS.filter((c) => c.t === core.t && !c.satz && !have.has(normalizeJa(c.kana))).sort((a, b) => a.p - b.p)
+    : []
+  const sentences = IDEAS.filter((s) => s.satz && (s.jp.includes(w.jp) || normalizeJa(s.kana).includes(normalizeJa(w.kana)))).slice(0, 4)
   const kanji = kanjiIn(w.jp).map((k) => KANJI_BY_CHAR.get(k)).filter(Boolean)
-  return { topic: core?.t, sameTopic: sameTopic.slice(0, 6), sentences, kanji }
+  return { topic: core?.t, sameTopic: sameTopic.slice(0, 5), sentences, kanji }
 }
 
 function SuggestPanel({ word, onClose }: { word: Word; onClose: () => void }) {
@@ -291,8 +295,12 @@ export default function Words() {
     return l
   }, [s.words, s.srs, q, sort])
 
+  const strong = s.words.filter((w) => (s.srs[`w:${w.id}:m`]?.box ?? 0) >= 3).length
   return (
     <div>
+      <Banner img={BILD.woerter} title="Dein Wortschatz">
+        <b>{s.words.length}</b> Wörter · <b>{strong}</b> sitzen schon
+      </Banner>
       <div className="toggle">
         <button className={mode === 'add' ? 'on' : ''} onClick={() => setMode(mode === 'add' ? 'none' : 'add')}>
           ＋ Wort
@@ -315,7 +323,9 @@ export default function Words() {
       </div>
 
       {!s.words.length && (
-        <p className="muted center">
+        <p className="muted center empty">
+          <Picture img={BILD.leer} size={150} />
+          <br />
           Noch keine Wörter. Trag oben eins ein, füge eine Liste ein oder hol dir welche unter „Tipps“.
         </p>
       )}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { speak } from '../lib/speech'
 import type { Word } from '../lib/store'
 import { hasKanji } from '../lib/japanese'
@@ -25,6 +26,24 @@ export function Jp({ w, big }: { w: Pick<Word, 'jp' | 'kana'>; big?: boolean }) 
       {hasKanji(w.jp) && w.kana !== w.jp && <small className="reading">{w.kana}</small>}
     </span>
   )
+}
+
+/** Kopfbereich mit Illustration */
+export function Banner({ img, title, children }: { img: string; title: string; children?: ReactNode }) {
+  return (
+    <section className="banner">
+      <div>
+        <b>{title}</b>
+        {children && <p>{children}</p>}
+      </div>
+      <img src={img} alt="" />
+    </section>
+  )
+}
+
+/** Große Illustration für leere Zustände und Erfolge */
+export function Picture({ img, size = 180 }: { img: string; size?: number }) {
+  return <img className="picture" src={img} alt="" width={size} height={size} />
 }
 
 export function Dots({ n, max = 6 }: { n: number; max?: number }) {

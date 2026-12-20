@@ -15,7 +15,8 @@ import {
   srsAnswer,
   type ReviewItem,
 } from '../lib/store'
-import { Jp, SpeakBtn } from './common'
+import { Jp, Picture, SpeakBtn } from './common'
+import { BILD } from '../bilder'
 import StrokeOrder from './StrokeOrder'
 
 const SESSION = 25
@@ -86,7 +87,8 @@ export default function Review({ onDone }: { onDone: () => void }) {
   if (!queue.length) {
     return (
       <div className="center-box">
-        <p className="big">✓ Nichts fällig</p>
+        <Picture img={BILD.leer} />
+        <p className="big">Nichts fällig</p>
         {getState().words.length || getState().learnKanji.length ? (
           <>
             <p className="muted">Deine Wiederholung für heute ist erledigt. Lust auf eine Extra-Runde mit deinen schwächsten Karten?</p>
@@ -110,7 +112,8 @@ export default function Review({ onDone }: { onDone: () => void }) {
   if (!q) {
     return (
       <div className="center-box">
-        <p className="big">🎉 Geschafft!</p>
+        <Picture img={BILD.geschafft} />
+        <p className="big">Geschafft!</p>
         <p>
           {stats.right} richtig · {stats.wrong} falsch
         </p>

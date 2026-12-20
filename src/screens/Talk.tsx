@@ -4,7 +4,8 @@ import { errorText, tutorTurn, type TalkMode, type TutorReply, type Turn } from 
 import { romajiToHiragana } from '../lib/japanese'
 import { speak } from '../lib/speech'
 import { addTalkSeconds, addWord, addXp, dayKey, knowsWord, useStore } from '../lib/store'
-import { SpeakBtn } from './common'
+import { Banner, SpeakBtn } from './common'
+import { BILD } from '../bilder'
 import { RecCtor, type Rec } from '../lib/listen'
 import { LevelList, LevelTalk } from './TalkLevels'
 import type { TalkLevel } from '../data/talk'
@@ -166,7 +167,10 @@ export default function Talk({ go }: { go: (s: Screen) => void }) {
     const few = s.words.length < 25
     return (
       <div className="talk-start">
-        <p className="muted center">Heute gesprochen: {Math.floor(secToday / 60)} von 5 Minuten.</p>
+        <Banner img={BILD.reden} title="Sprechen üben">
+          Heute gesprochen: <b>{Math.floor(secToday / 60)}</b> von 5 Minuten.
+          <span className="bar goal"><span style={{ width: `${Math.min(1, secToday / 300) * 100}%` }} /></span>
+        </Banner>
         <LevelList onStart={setLevel} />
         <section className="panel">
           <h2>Freies Gespräch mit der KI</h2>

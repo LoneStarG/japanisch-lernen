@@ -5,7 +5,8 @@ import { normalizeJa, romajiToHiragana } from '../lib/japanese'
 import { RecCtor, type Rec } from '../lib/listen'
 import { speak } from '../lib/speech'
 import { addTalkSeconds, addWord, addXp, knowsWord, markTalkDone, setProfile, useStore, type AppState } from '../lib/store'
-import { SpeakBtn } from './common'
+import { Picture, SpeakBtn } from './common'
+import { BILD, STUFE } from '../bilder'
 
 export function missingWords(level: TalkLevel, s: AppState) {
   return level.words.filter((w) => !knowsWord(w.jp, w.kana, s))
@@ -55,7 +56,8 @@ export function LevelList({ onStart }: { onStart: (l: TalkLevel) => void }) {
         const miss = missingWords(l, s)
         const done = s.talkDone.includes(l.id)
         return (
-          <div className="level-card" key={l.id}>
+          <div className={`level-card ${done ? 'done' : ''}`} key={l.id}>
+            {STUFE[l.id] && <img className="level-img" src={STUFE[l.id]} alt="" />}
             <div className="level-head">
               <b>
                 {i + 1}. {l.title}
@@ -241,7 +243,7 @@ export function LevelTalk({ level, onExit, autoSpeak }: { level: TalkLevel; onEx
         )}
         {finished && (
           <div className="center-box">
-            <p className="big">🎉</p>
+            <Picture img={BILD.geschafft} size={160} />
             <p>
               Gespräch geschafft! <b>+10 XP</b>
             </p>

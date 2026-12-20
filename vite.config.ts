@@ -9,9 +9,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icon-192.png'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'icon-192.png'],
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        globPatterns: ['**/*.{js,css,html,webp,png,svg}'],
         globIgnores: ['meine-woerter.json', 'woerterbuch.json'],
         runtimeCaching: [
           {
@@ -36,7 +37,7 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
-        background_color: '#fdf6ee',
+        background_color: '#fbf5ee',
         theme_color: '#d6455d',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

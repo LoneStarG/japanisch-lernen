@@ -30,6 +30,8 @@ export interface AppState {
   learnKanji: string[] // Kanji, die du lernen möchtest
   srs: Record<string, CardState> // w:<id>:m, w:<id>:w, k:<kanji>
   seedSeen: string[] // schon übernommene Einträge aus meine-woerter.json
+  ideasHidden: string[] // ausgeblendete Wortvorschläge
+  ideasRound: { day: string; n: number } // „Andere Ideen“ am selben Tag
   // KI
   apiKey: string
   model: AiModel
@@ -68,6 +70,8 @@ const initial: AppState = {
   learnKanji: [],
   srs: {},
   seedSeen: [],
+  ideasHidden: [],
+  ideasRound: { day: '', n: 0 },
   apiKey: '',
   model: 'claude-opus-5-5',
   googleTtsKey: '',
@@ -179,6 +183,24 @@ export async function importSeed() {
   } catch {
     return 0
   }
+}
+
+// ---------- Wortvorschläge ----------
+
+/** Startwert für die Vorschläge: wechselt jeden Tag und bei „Andere Ideen“ */
+export function ideasSeed(s: AppState = state): string {
+  const d = dayKey()
+  return s.ideasRound.day === d ? `${d}#${s.ideasRound.n}` : d
+}
+export function nextIdeasRound() {
+  const d = dayKey()
+  patch({ ideasRound: { day: d, n: state.ideasRound.day === d ? state.ideasRound.n + 1 : 1 } })
+}
+export function hideIdea(key: string) {
+  if (!state.ideasHidden.includes(key)) patch({ ideasHidden: [...state.ideasHidden, key] })
+}
+export function restoreIdeas() {
+  patch({ ideasHidden: [] })
 }
 
 // ---------- Kanji ----------
