@@ -36,6 +36,9 @@ export interface AppState {
   googleTtsKey: string
   googleVoice: string
   talkSeconds: Record<string, number> // Gesprächszeit pro Tag
+  myName: string // dein Name in Katakana (für Übungsgespräche)
+  myAge: number
+  talkDone: string[] // geschaffte Gesprächsstufen
   // Fortschritt
   xp: number
   streak: number
@@ -70,6 +73,9 @@ const initial: AppState = {
   googleTtsKey: '',
   googleVoice: 'ja-JP-Neural2-B',
   talkSeconds: {},
+  myName: 'ミシェル',
+  myAge: 25,
+  talkDone: [],
   xp: 0,
   streak: 0,
   lastDay: '',
@@ -267,6 +273,21 @@ export const currentStreak = (s: AppState = state) =>
   s.lastDay === dayKey() || s.lastDay === yesterday() ? s.streak : 0
 
 // ---------- Einstellungen & Sicherung ----------
+
+export function setProfile(p: Partial<Pick<AppState, 'myName' | 'myAge'>>) {
+  patch(p)
+}
+export function markTalkDone(id: string) {
+  if (!state.talkDone.includes(id)) patch({ talkDone: [...state.talkDone, id] })
+}
+/** Steht dieses Wort (gleiche Lesung, bei Mehrdeutigkeit gleiche Schreibweise) schon im Wortschatz? */
+export function knowsWord(jp: string, kana: string, s: AppState = state): boolean {
+  const k = normalizeJa(kana)
+  const same = s.words.filter((w) => normalizeJa(w.kana) === k)
+  // さん (Herr/Frau) und 三 (drei) klingen gleich – da muss die Schreibweise passen
+  if (k === 'さん') return same.some((w) => (jp === '三') === (w.jp === '三' || w.kanji === '三'))
+  return same.length > 0
+}
 
 export function setSettings(p: Partial<Pick<AppState, 'apiKey' | 'model' | 'dailyGoal' | 'googleTtsKey' | 'googleVoice'>>) {
   patch(p)

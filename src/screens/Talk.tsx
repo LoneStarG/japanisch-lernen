@@ -3,13 +3,12 @@ import type { Screen } from '../App'
 import { errorText, tutorTurn, type TalkMode, type TutorReply, type Turn } from '../lib/ai'
 import { romajiToHiragana } from '../lib/japanese'
 import { speak } from '../lib/speech'
-import { addTalkSeconds, addXp, dayKey, useStore } from '../lib/store'
+import { addTalkSeconds, addWord, addXp, dayKey, knowsWord, useStore } from '../lib/store'
 import { SpeakBtn } from './common'
-
-// Spracherkennung des Browsers (Chrome/Android, Safari/iOS)
-type Rec = { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void }
-const RecCtor: (new () => Rec) | undefined =
-  typeof window !== 'undefined' ? ((window as unknown as Record<string, unknown>).SpeechRecognition ?? (window as unknown as Record<string, unknown>).webkitSpeechRecognition) as (new () => Rec) | undefined : undefined
+import { RecCtor, type Rec } from '../lib/listen'
+import { LevelList, LevelTalk } from './TalkLevels'
+import type { TalkLevel } from '../data/talk'
+import { kanaToRomaji } from '../lib/dict'
 
 interface Bubble {
   from: 'ai' | 'me'
@@ -31,7 +30,9 @@ function AiBubble({ r, mode, reveal }: { r: TutorReply; mode: TalkMode; reveal: 
           <div className="jp-line">
             {r.jp} <SpeakBtn text={r.kana} small />
           </div>
-          <div className="reading">{r.kana}</div>
+          <div className="reading">
+            {r.kana} · {kanaToRomaji(r.kana)}
+          </div>
         </>
       )}
       <div className="row small">
@@ -40,6 +41,24 @@ function AiBubble({ r, mode, reveal }: { r: TutorReply; mode: TalkMode; reveal: 
       </div>
       {de && mode === 'gespraech' && <div className="muted small">{r.de}</div>}
       {hint && <div className="muted small">💡 {r.hint}</div>}
+      {r.newWord && <NewWord w={r.newWord} />}
+    </div>
+  )
+}
+
+function NewWord({ w }: { w: { jp: string; kana: string; de: string } }) {
+  const s = useStore()
+  const have = knowsWord(w.jp, w.kana, s)
+  return (
+    <div className="small new-word">
+      Neues Wort: <b>{w.jp}</b> ({w.kana}, {kanaToRomaji(w.kana)}) = {w.de}{' '}
+      {have ? (
+        <span className="ok-mark">✓</span>
+      ) : (
+        <button className="add" onClick={() => addWord({ jp: w.jp, kana: w.kana, de: w.de, topic: 'Gespräch' })}>
+          +
+        </button>
+      )}
     </div>
   )
 }
@@ -54,6 +73,7 @@ export default function Talk({ go }: { go: (s: Screen) => void }) {
   const [err, setErr] = useState('')
   const [listening, setListening] = useState(false)
   const [autoSpeak, setAutoSpeak] = useState(true)
+  const [level, setLevel] = useState<TalkLevel | null>(null)
   const rec = useRef<Rec | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const active = bubbles.length > 0
@@ -70,19 +90,7 @@ export default function Talk({ go }: { go: (s: Screen) => void }) {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [bubbles, busy])
 
-  if (!s.apiKey) {
-    return (
-      <div className="center-box">
-        <p className="big">💬</p>
-        <p>
-          Für Gespräche mit der KI brauchst du einen eigenen API-Schlüssel von Anthropic. Er bleibt nur auf deinem Gerät.
-        </p>
-        <button className="primary" onClick={() => go('settings')}>
-          Zu den Einstellungen
-        </button>
-      </div>
-    )
-  }
+  if (level) return <LevelTalk level={level} autoSpeak={autoSpeak} onExit={() => setLevel(null)} />
 
   const send = async (text: string | null, h: Turn[] = history) => {
     setBusy(true)
@@ -155,27 +163,43 @@ export default function Talk({ go }: { go: (s: Screen) => void }) {
   }
 
   if (!active) {
+    const few = s.words.length < 25
     return (
       <div className="talk-start">
-        <p className="muted center">
-          Heute gesprochen: {Math.floor(secToday / 60)} von 5 Minuten. Die KI kennt deine {s.words.length} Wörter und baut sie ein.
-        </p>
-        <button className="hero" onClick={() => start('gespraech')} disabled={busy}>
-          <span className="icon">🗣️</span>
-          <span>
-            <b>Kurzes Gespräch</b>
-            <small>Die KI fragt, du antwortest – per Sprache oder Tippen</small>
-          </span>
-        </button>
-        <button className="hero" onClick={() => start('saetze')} disabled={busy}>
-          <span className="icon">✍️</span>
-          <span>
-            <b>Satz-Training</b>
-            <small>Deutsche Sätze mit deinen Wörtern ins Japanische übersetzen</small>
-          </span>
-        </button>
-        {busy && <p className="center muted">KI startet…</p>}
-        {err && <p className="error">{err}</p>}
+        <p className="muted center">Heute gesprochen: {Math.floor(secToday / 60)} von 5 Minuten.</p>
+        <LevelList onStart={setLevel} />
+        <section className="panel">
+          <h2>Freies Gespräch mit der KI</h2>
+          <p className="muted small">
+            Die KI benutzt nur deine {s.words.length} Wörter und stellt nur Fragen, die du damit beantworten kannst.
+            {few && ' Mit wenigen Wörtern sind die Gespräche noch sehr kurz – die Stufen oben helfen dir beim Einstieg.'}
+          </p>
+          {!s.apiKey ? (
+            <>
+              <p className="small">Dafür brauchst du einen eigenen API-Schlüssel von Anthropic. Er bleibt nur auf deinem Gerät.</p>
+              <button onClick={() => go('settings')}>Zu den Einstellungen</button>
+            </>
+          ) : (
+            <>
+              <button className="hero" onClick={() => start('gespraech')} disabled={busy || s.words.length < 3}>
+                <span className="icon">🗣️</span>
+                <span>
+                  <b>Kurzes Gespräch</b>
+                  <small>Die KI fragt, du antwortest – per Sprache oder Tippen</small>
+                </span>
+              </button>
+              <button className="hero" onClick={() => start('saetze')} disabled={busy || s.words.length < 3}>
+                <span className="icon">✍️</span>
+                <span>
+                  <b>Satz-Training</b>
+                  <small>Deutsche Sätze nur mit deinen Wörtern ins Japanische übersetzen</small>
+                </span>
+              </button>
+            </>
+          )}
+          {busy && <p className="center muted">KI startet…</p>}
+          {err && <p className="error">{err}</p>}
+        </section>
       </div>
     )
   }

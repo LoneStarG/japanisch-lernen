@@ -237,3 +237,21 @@ code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
 .usual button { flex: none; white-space: nowrap; padding: 4px 12px; }
 .usual .on { background: var(--ink); color: var(--bg); }
 .full input { width: 100%; }
+
+/* Gesprächsstufen */
+.profile-row { display: flex; gap: 10px; margin: 8px 0; }
+.profile-row label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); flex: 1; }
+.profile-row label:last-child { flex: 0 0 80px; }
+.level-card { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.level-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.word-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wchip { border: 1px dashed var(--line); border-radius: 10px; padding: 2px 8px; font-size: 0.95rem; }
+.wchip small { color: var(--muted); font-size: 0.75rem; }
+.wchip.ok { border-style: solid; border-color: var(--accent2); }
+.wchip.ok::before { content: '✓ '; color: var(--accent2); }
+.level-card .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.answer-help { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.answer-help > button { padding: 4px 12px; }
+.bubble.hint { align-self: flex-end; background: var(--card); border: 1px dashed var(--accent2); border-bottom-right-radius: 4px; }
+.answer-help .correction { background: #fff3cd; color: #5a4400; }
+.new-word { border-top: 1px dashed var(--line); padding-top: 4px; }

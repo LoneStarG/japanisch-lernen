@@ -174,6 +174,14 @@ function romajiOf(input: string): string {
       i++
       continue
     }
+    if (next && 'ぁぃぅぇぉ'.includes(next) && ROMA[c] && c !== 'ん') {
+      // シェ → she, ティ → ti, ファ → fa
+      const base = ROMA[c]
+      const v = ROMA[next]
+      out += /^(sh|ch|j|ts|f)/.test(base) ? base.replace(/[aiueo]$/, '') + v : base.length > 1 ? base[0] + v : base + v
+      i++
+      continue
+    }
     if (c === 'ん' && next && /[あいうえおやゆよ]/.test(next)) {
       out += "n'"
       continue

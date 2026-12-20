@@ -73,7 +73,11 @@ const Reply = z.object({
   jp: z.string().describe('Deine nächste Äußerung auf Japanisch'),
   kana: z.string().describe('Dieselbe Äußerung komplett in Hiragana/Katakana'),
   de: z.string().describe('Deutsche Übersetzung'),
-  hint: z.string().describe('Deutscher Tipp, wie der Lernende antworten könnte, mit Beispielantwort auf Japanisch'),
+  hint: z.string().describe('Beispielantwort nur aus seinen Wörtern (Kana) mit deutscher Übersetzung'),
+  newWord: z
+    .object({ jp: z.string(), kana: z.string(), de: z.string() })
+    .nullable()
+    .describe('Ein neues Wort, das ihm für dieses Gespräch fehlt, sonst null'),
 })
 export type TutorReply = z.infer<typeof Reply>
 
@@ -85,17 +89,27 @@ export interface Turn {
 }
 
 export async function tutorTurn(mode: TalkMode, history: Turn[], known: Word[]): Promise<TutorReply> {
+  const { myName, myAge } = getState()
   const base =
-    'Du bist ein freundlicher, geduldiger Japanisch-Gesprächspartner für einen deutschsprachigen Anfänger. ' +
+    'Du bist ein freundlicher, geduldiger Japanisch-Gesprächspartner für einen deutschsprachigen ANFÄNGER. ' +
     'Er kann Hiragana und Katakana lesen, aber kaum Kanji und wenig Grammatik. ' +
-    'Benutze vor allem die Wörter aus seiner Wortliste, höchstens 1 neues, sehr einfaches Wort pro Nachricht. ' +
-    'Kurze Sätze in höflicher です/ます-Form. Er antwortet vielleicht in Romaji, Kana, gemischt mit Deutsch oder per Spracherkennung mit Fehlern – sei nachsichtig. ' +
-    'Korrigiere freundlich und kurz auf Deutsch im Feld "correction".\n\n' +
+    `Er heißt ${myName || 'Michel'} und ist ${myAge} Jahre alt.\n\n` +
+    'WICHTIGSTE REGEL: Benutze AUSSCHLIESSLICH Wörter aus seiner Wortliste unten. Erlaubt sind zusätzlich nur ' +
+    'die Partikeln は, が, を, に, の, か, も, ね, よ, と, で und die Formen です/ます (auch でした/ません). ' +
+    'Keine anderen Wörter, keine Namen außer seinem. ' +
+    'Stelle nur Fragen, die er MIT SEINEN WÖRTERN beantworten kann (frag z. B. nicht nach seinem Namen, wenn er わたし/です/なまえ nicht kennt). ' +
+    'Wenn seine Liste sehr klein ist, bleib bei ganz einfachen Sachen (Begrüßung, ja/nein, danke) und halte das Gespräch kurz. ' +
+    'Wenn ein Wort wirklich nötig wäre, das er nicht kennt, benutze es NICHT, sondern schlage es im Feld "newWord" vor. ' +
+    'Kurze Sätze, höchstens 1 Satz pro Nachricht, höfliche です/ます-Form. ' +
+    'In "kana" die Wörter durch Leerzeichen trennen (z. B. "おなまえ は なん です か。"). ' +
+    'Er antwortet vielleicht in Romaji, Kana, gemischt mit Deutsch oder per Spracherkennung mit Fehlern – sei nachsichtig. ' +
+    'Korrigiere freundlich und kurz auf Deutsch im Feld "correction". ' +
+    'Im Feld "hint" steht eine fertige Beispielantwort NUR aus seinen Wörtern, auf Japanisch (Kana) mit deutscher Übersetzung.\n\n' +
     `Seine Wortliste:\n${vocabList(known.slice(0, 300))}`
   const task =
     mode === 'gespraech'
-      ? 'Führe ein kurzes Alltagsgespräch (Vorstellen, Essen, Wetter, Hobbys, Unterwegs). Stelle jeweils genau eine einfache Frage.'
-      : 'Satz-Training: Gib ihm in "de" einen kurzen deutschen Satz, den er mit seinen Wörtern auf Japanisch schreiben soll. ' +
+      ? 'Führe ein kurzes, einfaches Gespräch über Dinge, die seine Wörter hergeben. Stelle jeweils genau eine einfache Frage.'
+      : 'Satz-Training: Gib ihm in "de" einen kurzen deutschen Satz, den er NUR mit seinen Wörtern auf Japanisch sagen kann. ' +
         'In "jp"/"kana" steht dabei die Musterlösung, die erst nach seiner Antwort gezeigt wird. ' +
         'Bewerte seine Übersetzung in "correction" (was stimmt, was nicht, richtige Version) und stelle dann die nächste Aufgabe.'
   const messages: Anthropic.Beta.BetaMessageParam[] = history.length
