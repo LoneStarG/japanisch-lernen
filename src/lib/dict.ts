@@ -120,8 +120,40 @@ const ROMA: Record<string, string> = {
   ゔ: 'vu', '、': ', ', '。': '. ', '？': '? ', '！': '! ', ' ': ' ',
 }
 
+/**
+ * Setzt Leerzeichen zwischen Wörter, wo feste Ausdrücke zusammengeschrieben sind
+ * (z. B. ありがとうございます → ありがとう ございます). Japanisch selbst kennt keine Leerzeichen,
+ * aber in Romaji trennt man die Wörter.
+ */
+export function spaceWords(kana: string): string {
+  if (/\s/.test(kana.trim())) return kana.trim()
+  return kana
+    .trim()
+    .replace(/(.)(ございま(?:す|した|せん))/g, '$1 $2')
+    .replace(/(.)(くださ(?:い|いませ))(?=$|[、。？！?!])/g, '$1 $2')
+    .replace(/おねがい(し(?:ます|ました|ません|て))/g, 'おねがい $1')
+    .replace(/よろしくおねがい/g, 'よろしく おねがい')
+    .replace(/(..)(でした|です|ではありません|じゃありません|じゃない)(か|ね|よ)?(?=$|[、。？！?!])/g, (_, a, b, c) => `${a} ${b}${c ? ' ' + c : ''}`)
+    .replace(/(..)する$/, (m, a) => (a === 'あい' || a === 'ばく' ? m : `${a} する`))
+    .replace(/\s+/g, ' ')
+}
+
+const PARTICLE: Record<string, string> = { は: 'wa', へ: 'e', を: 'o' }
+
+/** Kana → Romaji, Wörter durch Leerzeichen getrennt */
 export function kanaToRomaji(input: string): string {
-  const s = katakanaToHiragana(input)
+  return spaceWords(input)
+    .split(/(\s+|[、。？！?!])/)
+    .map((t) => PARTICLE[katakanaToHiragana(t)] ?? romajiOf(t))
+    .join('')
+    .replace(/\s*([,.?!])\s*/g, '$1 ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function romajiOf(input: string): string {
+  // こんにちは / こんばんは: das は wird „wa“ gesprochen
+  const s = katakanaToHiragana(input).replace(/(こんにち|こんばん)は$/, '$1わ')
   let out = ''
   for (let i = 0; i < s.length; i++) {
     const c = s[i]
@@ -148,5 +180,5 @@ export function kanaToRomaji(input: string): string {
     }
     out += ROMA[c] ?? c
   }
-  return out.trim()
+  return out
 }

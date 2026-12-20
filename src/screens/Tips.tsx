@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CORE, TOPICS } from '../data/core'
 import { KANJI, meaning, type KanjiInfo } from '../data/kanji'
 import { normalizeJa } from '../lib/japanese'
+import { kanaToRomaji } from '../lib/dict'
 import { addWord, findWord, toggleLearnKanji, useStore } from '../lib/store'
 import { Jp, SpeakBtn } from './common'
 import { KanjiDetail } from './Kanji'
@@ -45,7 +46,7 @@ export default function Tips() {
         </div>
         {words.map((w) => (
           <div className="line" key={w.jp}>
-            <Jp w={w} /> <span>{w.de}</span> <SpeakBtn text={w.kana} small />
+            <Jp w={w} /> <small className="muted">{kanaToRomaji(w.kana)}</small> <span>{w.de}</span> <SpeakBtn text={w.kana} small />
             {have.has(normalizeJa(w.kana)) || findWord(w.jp, w.kana) ? (
               <span className="ok-mark">✓</span>
             ) : (
@@ -66,7 +67,7 @@ export default function Tips() {
             {sentences.map((x) => (
               <div className="line" key={x.jp}>
                 <span className="jp">{x.jp}</span>
-                <span className="muted small">{x.de}</span>
+                <span className="muted small">{kanaToRomaji(x.kana)} · {x.de}</span>
                 <SpeakBtn text={x.kana} small />
                 {findWord(x.jp, x.kana) ? (
                   <span className="ok-mark">✓</span>

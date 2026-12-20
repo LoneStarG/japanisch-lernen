@@ -159,7 +159,7 @@ function AddForm({ onAdded }: { onAdded: (w: Word) => void }) {
 
   const change = (field: Field, v: string) => {
     const next = { ...f, [field]: v }
-    if (field === 'romaji') next.kana = v ? romajiToHiragana(v.toLowerCase()).replace(/[a-z' ]/g, '') : ''
+    if (field === 'romaji') next.kana = v ? romajiToHiragana(v.toLowerCase()).replace(/[a-z']/g, '') : ''
     if (field === 'kana') {
       const k = isJapanese(v) ? v : romajiToHiragana(v)
       next.kana = k

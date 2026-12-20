@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { KANA, type Kana, type Script } from '../data/kana'
-import { kanjiIn } from './japanese'
+import { kanjiIn, normalizeJa } from './japanese'
 
 export interface CardState {
   box: number // 0..6 (Leitner-Box)
@@ -119,7 +119,7 @@ export const getState = () => state
 const uid = () => Math.random().toString(36).slice(2, 10)
 
 export function findWord(jp: string, kana: string): Word | undefined {
-  return state.words.find((w) => w.jp === jp && w.kana === kana)
+  return state.words.find((w) => w.jp === jp && normalizeJa(w.kana) === normalizeJa(kana))
 }
 
 /** Fügt ein Wort hinzu (doppelte werden ignoriert). Kanji darin kommen auf die Kanji-Lernliste. */
